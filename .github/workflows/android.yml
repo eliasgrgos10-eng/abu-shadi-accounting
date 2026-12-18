@@ -1,1 +1,74 @@
 
+
+name: Build Abu Shadi Android APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract Android project
+        run: |
+          mkdir -p project
+          unzip -q "Abu_Shadi_Android_Project(1).zip" -d project
+          find project -maxdepth 5 -type f | head -100
+
+      - name: Detect project type
+        run: |
+          FLUTTER_FILE=$(find project -name pubspec.yaml -print -quit)
+          GRADLE_FILE=$(find project -name gradlew -print -quit)
+
+          if [ -n "$FLUTTER_FILE" ]; then
+            echo "TYPE=flutter" >> "$GITHUB_ENV"
+            echo "DIR=$(dirname "$FLUTTER_FILE")" >> "$GITHUB_ENV"
+          elif [ -n "$GRADLE_FILE" ]; then
+            echo "TYPE=android" >> "$GITHUB_ENV"
+            echo "DIR=$(dirname "$GRADLE_FILE")" >> "$GITHUB_ENV"
+          else
+            echo "Project structure not recognized"
+            exit 1
+          fi
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        if: env.TYPE == 'flutter'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Build Flutter APK
+        if: env.TYPE == 'flutter'
+        run: |
+          cd "$GITHUB_WORKSPACE/$DIR"
+          flutter pub get
+          flutter build apk --release
+
+      - name: Build Android APK
+        if: env.TYPE == 'android'
+        run: |
+          cd "$GITHUB_WORKSPACE/$DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Abu-Shadi-Accounting-APK
+          path: |
+            project/**/build/app/outputs/flutter-apk/*.apk
+            project/**/build/outputs/apk/**/*.apk
+          if-no-files-found: error
