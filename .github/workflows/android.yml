@@ -1,8 +1,7 @@
 
-
 name: Build Abu Shadi Android APK
 
-on:
+'on':
   workflow_dispatch:
 
 permissions:
@@ -20,6 +19,7 @@ jobs:
         run: |
           mkdir -p project
           unzip -q "Abu_Shadi_Android_Project(1).zip" -d project
+          echo "ZIP extracted successfully"
           find project -maxdepth 5 -type f | head -100
 
       - name: Detect project type
@@ -34,7 +34,7 @@ jobs:
             echo "TYPE=android" >> "$GITHUB_ENV"
             echo "DIR=$(dirname "$GRADLE_FILE")" >> "$GITHUB_ENV"
           else
-            echo "Project structure not recognized"
+            echo "ERROR: Android or Flutter project not found"
             exit 1
           fi
 
@@ -72,3 +72,4 @@ jobs:
             project/**/build/app/outputs/flutter-apk/*.apk
             project/**/build/outputs/apk/**/*.apk
           if-no-files-found: error
+
