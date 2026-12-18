@@ -1,1 +1,77 @@
 
+name: Build Abu Shadi Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'Abu_Shadi_Android_Project(1).zip'
+      - '.github/workflows/android.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@v4
+
+      - name: Extract project ZIP
+        run: |
+          mkdir -p project
+          unzip -q "Abu_Shadi_Android_Project(1).zip" -d project
+
+      - name: Detect project type
+        run: |
+          FLUTTER_FILE=$(find project -name pubspec.yaml -print -quit)
+          GRADLE_FILE=$(find project -name gradlew -print -quit)
+
+          if [ -n "$FLUTTER_FILE" ]; then
+            echo "PROJECT_TYPE=flutter" >> $GITHUB_ENV
+            echo "PROJECT_DIR=$(dirname "$FLUTTER_FILE")" >> $GITHUB_ENV
+          elif [ -n "$GRADLE_FILE" ]; then
+            echo "PROJECT_TYPE=android" >> $GITHUB_ENV
+            echo "PROJECT_DIR=$(dirname "$GRADLE_FILE")" >> $GITHUB_ENV
+          else
+            echo "لم يتم العثور على مشروع Flutter أو Android Gradle داخل ZIP"
+            exit 1
+          fi
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Flutter
+        if: env.PROJECT_TYPE == 'flutter'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Build Flutter APK
+        if: env.PROJECT_TYPE == 'flutter'
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          flutter pub get
+          flutter build apk --release
+
+      - name: Build Android APK
+        if: env.PROJECT_TYPE == 'android'
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Abu-Shadi-Accounting-APK
+          path: |
+            project/**/build/app/outputs/flutter-apk/*.apk
+            project/**/build/outputs/apk/**/*.apk
+          if-no-files-found: error
+
