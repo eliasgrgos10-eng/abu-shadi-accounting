@@ -1,12 +1,9 @@
 
+
 name: Build Abu Shadi Android APK
 
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'Abu_Shadi_Android_Project(1).zip'
-      - '.github/workflows/android.yml'
 
 permissions:
   contents: read
@@ -16,53 +13,56 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout project
+      - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Extract project ZIP
+      - name: Extract Android project
         run: |
           mkdir -p project
           unzip -q "Abu_Shadi_Android_Project(1).zip" -d project
+          find project -maxdepth 4 -type f | head -100
 
-      - name: Detect project type
+      - name: Detect project
         run: |
           FLUTTER_FILE=$(find project -name pubspec.yaml -print -quit)
           GRADLE_FILE=$(find project -name gradlew -print -quit)
 
           if [ -n "$FLUTTER_FILE" ]; then
-            echo "PROJECT_TYPE=flutter" >> $GITHUB_ENV
-            echo "PROJECT_DIR=$(dirname "$FLUTTER_FILE")" >> $GITHUB_ENV
+            echo "TYPE=flutter" >> "$GITHUB_ENV"
+            echo "DIR=$(dirname "$FLUTTER_FILE")" >> "$GITHUB_ENV"
           elif [ -n "$GRADLE_FILE" ]; then
-            echo "PROJECT_TYPE=android" >> $GITHUB_ENV
-            echo "PROJECT_DIR=$(dirname "$GRADLE_FILE")" >> $GITHUB_ENV
+            echo "TYPE=android" >> "$GITHUB_ENV"
+            echo "DIR=$(dirname "$GRADLE_FILE")" >> "$GITHUB_ENV"
           else
-            echo "لم يتم العثور على مشروع Flutter أو Android Gradle داخل ZIP"
+            echo "Project structure not recognized"
             exit 1
           fi
 
-      - name: Set up Java
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Flutter
-        if: env.PROJECT_TYPE == 'flutter'
+      - name: Setup Flutter
+        if: env.TYPE == 'flutter'
         uses: subosito/flutter-action@v2
         with:
           channel: stable
 
       - name: Build Flutter APK
-        if: env.PROJECT_TYPE == 'flutter'
-        working-directory: ${{ env.PROJECT_DIR }}
+        if: env.TYPE == 'flutter'
+        working-directory: project
         run: |
+          cd "$GITHUB_WORKSPACE/$DIR"
           flutter pub get
           flutter build apk --release
 
       - name: Build Android APK
-        if: env.PROJECT_TYPE == 'android'
-        working-directory: ${{ env.PROJECT_DIR }}
+        if: env.TYPE == 'android'
+        working-directory: project
         run: |
+          cd "$GITHUB_WORKSPACE/$DIR"
           chmod +x gradlew
           ./gradlew assembleDebug
 
